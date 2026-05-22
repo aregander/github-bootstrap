@@ -1,0 +1,104 @@
+# Changelog
+
+## [1.6.0](https://github.com/aydabd/github-bootstrap/compare/v1.5.0...v1.6.0) (2026-05-09)
+
+
+### Features
+
+* add GHES support and fix terraform-create-repository parity ([7917fa8](https://github.com/aydabd/github-bootstrap/commit/7917fa8d398fbbd76b101abf20b2640897016164))
+
+## [1.5.0](https://github.com/aydabd/github-bootstrap/compare/v1.4.0...v1.5.0) (2026-05-09)
+
+
+### Features
+
+* modular bootstrapping with explicit case-based control flow ([#23](https://github.com/aydabd/github-bootstrap/issues/23)) ([82a650a](https://github.com/aydabd/github-bootstrap/commit/82a650ad5c6e2e9ea18f94a7406521ecd0a93818))
+
+## [1.4.0](https://github.com/aydabd/github-bootstrap/compare/v1.3.1...v1.4.0) (2026-05-01)
+
+
+### Features
+
+* add PR review agent kit and remove Super-Linter references ([1a7ec07](https://github.com/aydabd/github-bootstrap/commit/1a7ec0721235a4d134968d7449e482b9a3b40744))
+
+
+### Bug Fixes
+
+* copy .claude/ and .windsurfrules to created repositories ([454cad3](https://github.com/aydabd/github-bootstrap/commit/454cad343f69420c56f6035c638fd1d36f9b24d2))
+* **deps:** bump googleapis/release-please-action from 4.4.0 to 5.0.0 ([#21](https://github.com/aydabd/github-bootstrap/issues/21)) ([439221b](https://github.com/aydabd/github-bootstrap/commit/439221b7138ff0e01bd5b55b456d5c1f05034278))
+
+## [1.3.1](https://github.com/aydabd/github-bootstrap/compare/v1.3.0...v1.3.1) (2026-05-01)
+
+
+### Bug Fixes
+
+* add YAML document separator to template .pre-commit-config.yaml files ([4cd3f75](https://github.com/aydabd/github-bootstrap/commit/4cd3f750d95fbca32890d068fd5923ab95cd45dc))
+* **templates:** skip codeql when language sources are missing ([2a7131c](https://github.com/aydabd/github-bootstrap/commit/2a7131c9916da0fd213648373c28142e6f9c7196))
+* update coderabbit reveiewer configs ([43a34d2](https://github.com/aydabd/github-bootstrap/commit/43a34d2249e1927f9e1b6689494ce18651fcbc42))
+* update package-ecosystem from 'actions' to 'github-actions' ([29a6ecb](https://github.com/aydabd/github-bootstrap/commit/29a6ecb0187d48ed6aa39254a9676067540af584))
+
+## [1.3.0](https://github.com/aydabd/github-bootstrap/compare/v1.2.1...v1.3.0) (2026-04-20)
+
+
+### Features
+
+* security baseline, governance docs, CodeQL, and tightened branch rulesets ([#18](https://github.com/aydabd/github-bootstrap/issues/18)) ([2084d84](https://github.com/aydabd/github-bootstrap/commit/2084d84bfdb83f5360808db0d177ce9b5b8743ad))
+
+## [1.2.1](https://github.com/aydabd/github-bootstrap/compare/v1.2.0...v1.2.1) (2026-03-12)
+
+### Bug Fixes
+
+- remove disallowed template expression from composite action input description ([#16](https://github.com/aydabd/github-bootstrap/issues/16)) ([a0a0d46](https://github.com/aydabd/github-bootstrap/commit/a0a0d467d0945c8245f80c873c3b9df9897a6a9e))
+
+## [1.2.0](https://github.com/aydabd/github-bootstrap/compare/v1.1.0...v1.2.0) (2026-03-11)
+
+### Features
+
+- support user-supplied PAT via workflow input with composite token resolution ([1e72b07](https://github.com/aydabd/github-bootstrap/commit/1e72b072a2ce7e835c4a1885f240743d05a45285))
+
+## [1.1.0](https://github.com/aydabd/github-bootstrap/compare/v1.0.2...v1.1.0) (2026-03-11)
+
+### Features
+
+- add AI code review with CodeRabbit and Claude ([#12](https://github.com/aydabd/github-bootstrap/issues/12)) ([96020be](https://github.com/aydabd/github-bootstrap/commit/96020be682c809ddc63b5a9889bcf02509f45a6e))
+
+## [1.0.2](https://github.com/aydabd/github-bootstrap/compare/v1.0.1...v1.0.2) (2026-03-11)
+
+### Bug Fixes
+
+- remove Markdown from Prettier scope to resolve conflict with markdownlint ([b91c3bf](https://github.com/aydabd/github-bootstrap/commit/b91c3bfc859e6289379667fcdbd1dde42bedba6a))
+
+## [1.0.1](https://github.com/aydabd/github-bootstrap/compare/v1.0.0...v1.0.1) (2026-03-11)
+
+### Bug Fixes
+
+- exclude CHANGELOG.md from markdownlint linting ([#8](https://github.com/aydabd/github-bootstrap/issues/8)) ([e06989a](https://github.com/aydabd/github-bootstrap/commit/e06989a6e4ff2d2bf3913d0926580f21bd2c0c24))
+
+## 1.0.0 (2026-03-11)
+
+### Features
+
+- add .editorconfig template file ([b598cf7](https://github.com/aydabd/github-bootstrap/commit/b598cf753f83ee93ae9f47308d970a8a9f813ddd))
+- add canonical agent instructions, skills, and templates ([452ed3b](https://github.com/aydabd/github-bootstrap/commit/452ed3b88e90a9f2e7be6aa73af4789bd5816e7f))
+- add super-linter badge with template placeholders ([2844ed5](https://github.com/aydabd/github-bootstrap/commit/2844ed553a36d150552f944e8b5c423bbff97801))
+- add super-linter workflow and configuration for bootstrap repository ([1ab9a39](https://github.com/aydabd/github-bootstrap/commit/1ab9a3940cda948ee9beeef0101ad3ab06414915))
+- add Terraform IaC alternative for GitHub repository bootstrapping ([#3](https://github.com/aydabd/github-bootstrap/issues/3)) ([17452de](https://github.com/aydabd/github-bootstrap/commit/17452ded19773709d45fbd75d1e80f5b6b051c89))
+- **config:** use inclusion-only mode for super-linter ([a22c1a3](https://github.com/aydabd/github-bootstrap/commit/a22c1a361e450dcfeebac329967a2989150e7b5d))
+- enhance release tooling with commitlint, super-linter, and options ([ddccc23](https://github.com/aydabd/github-bootstrap/commit/ddccc233aa6f2f339d749ca527330a0e65c5049a))
+- **linters:** consolidate all configs in .github/linters ([01eb7bb](https://github.com/aydabd/github-bootstrap/commit/01eb7bb685acfd39b6ca559ed0c3b3300fa67eaf))
+- **templates:** comprehensive language-specific linter support ([e2428ac](https://github.com/aydabd/github-bootstrap/commit/e2428ac507d4c5409820ef4f19aab6db2b58e12d))
+- **workflow:** add cleanup on failure and language-agnostic support ([e80b38e](https://github.com/aydabd/github-bootstrap/commit/e80b38e4e557ce02215c9ff0327f47d37d417a4a))
+- **workflow:** replace sleep with active GitHub API polling ([9b5036f](https://github.com/aydabd/github-bootstrap/commit/9b5036fa0ed8ccedc317298403a21a73df0fbc40))
+
+### Bug Fixes
+
+- add `indent_size = unset` for markdown in template `.editorconfig` ([#6](https://github.com/aydabd/github-bootstrap/issues/6)) ([7407f09](https://github.com/aydabd/github-bootstrap/commit/7407f09bea4861e3afb0ce31e1e19ccb20d02f64))
+- align template super-linter workflow with bootstrap repo approach ([efc91cd](https://github.com/aydabd/github-bootstrap/commit/efc91cdf1948ac9e0da21a76cd50490348d87dee))
+- prevent cleanup from running when repo creation fails early ([121de41](https://github.com/aydabd/github-bootstrap/commit/121de413285836f50ccaf45e037b82fb91ca087d))
+- resolve editorconfig, markdown, and natural language linting errors ([64f66fb](https://github.com/aydabd/github-bootstrap/commit/64f66fba50e79db1307df2e8880b3d8f555eb3e9))
+- resolve markdownlint and prettier errors ([109845e](https://github.com/aydabd/github-bootstrap/commit/109845ecf5d2b5484176f6795629d354f310acd9))
+- resolve super-linter errors for editorconfig and env validation ([f1f0a90](https://github.com/aydabd/github-bootstrap/commit/f1f0a9042afe9e8f0bbc04efa36be3d5195f0d27))
+- resolve super-linter validation conflict by dynamically setting environment variables ([eb6bcdc](https://github.com/aydabd/github-bootstrap/commit/eb6bcdc431c1839db343b141d5f9ebbace77825b))
+- simplify super-linter workflow and use slim image ([f8635ba](https://github.com/aydabd/github-bootstrap/commit/f8635ba5cd3b94eb7475fe4b48f09ef273babd1c))
+- update super-linter configuration and add testing workflow ([a2ea8a3](https://github.com/aydabd/github-bootstrap/commit/a2ea8a3a2176d5fc7a060bf0fa4f85a1bc81785c))
+- use .editorconfig from linters folder ([836df82](https://github.com/aydabd/github-bootstrap/commit/836df826fb00cf5c01e540212911584f0254c95e))

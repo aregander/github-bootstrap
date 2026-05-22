@@ -1,0 +1,392 @@
+---
+name: Test Repository Creation
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_repo_name:
+        description: "Name for test repository (will be prefixed with test-)"
+        required: false
+        default: "bootstrap-test"
+        type: string
+      languages:
+        description: "Languages to test (comma-separated or 'all' or 'language-agnostic-only')"
+        required: false
+        default: "language-agnostic-only"
+        type: string
+      cleanup_after_test:
+        description: "Automatically delete test repository after validation"
+        required: false
+        default: false
+        type: boolean
+      gh_token:
+        description: >-
+          Personal Access Token with repo and admin:org scopes.
+          WARNING: This input is NOT treated as a secret — its value may be
+          visible in the run's inputs/metadata to anyone who can view the run.
+          Prefer using the repository secret GH_PAT whenever possible.
+          Only use this input when you do not have permission to set repository
+          secrets and use a short-lived token with minimum required scopes.
+        required: false
+        type: string
+
+jobs:
+  create-test-repo:
+    name: Create Test Repository
+    runs-on: ubuntu-latest
+    outputs:
+      test_repo_name: ${{ steps.generate-name.outputs.repo_name }}
+      repo_created: ${{ steps.verify-repo.outputs.created }}
+    permissions:
+      contents: write
+      id-token: write
+      actions: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Generate unique test repository name
+        id: generate-name
+        run: |
+          TIMESTAMP=$(date +"%Y%m%d-%H%M%S")
+          REPO_NAME="test-${{ github.event.inputs.test_repo_name }}-${TIMESTAMP}"
+          echo "repo_name=${REPO_NAME}" >> $GITHUB_OUTPUT
+          echo "Generated test repository name: ${REPO_NAME}"
+
+      - name: Resolve GitHub token
+        id: resolve-token
+        uses: ./.github/actions/resolve-gh-token
+        with:
+          gh_token: ${{ github.event.inputs.gh_token }}
+          gh_pat_secret: ${{ secrets.GH_PAT }}
+
+      - name: Trigger repository creation workflow
+        id: trigger-workflow
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          gh workflow run create-repository.yml \
+            --field repo_name="${{ steps.generate-name.outputs.repo_name }}" \
+            --field repo_description="Test repository for bootstrap validation - created $(date)" \
+            --field visibility="public" \
+            --field enable_branch_protection="false" \
+            --field team_name="* @${{ github.repository_owner }}" \
+            --field license_holder="${{ github.repository_owner }}" \
+            --field languages="${{ github.event.inputs.languages }}" \
+            --field cleanup_on_failure="true"
+
+          echo "workflow_triggered=$(date +%s)" >> $GITHUB_OUTPUT
+
+      - name: Monitor workflow execution
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        timeout-minutes: 10
+        run: |
+          echo "⏳ Monitoring create-repository workflow..."
+
+          # Wait a moment for the workflow to be registered
+          sleep 5
+
+          # Poll for the workflow run
+          for i in {1..60}; do
+            # Get the latest workflow run for create-repository.yml
+            RUN_STATUS=$(gh api \
+              "/repos/${{ github.repository }}/actions/workflows/create-repository.yml/runs?per_page=1" \
+              --jq '.workflow_runs[0] | {status: .status, conclusion: .conclusion, html_url: .html_url}')
+
+            STATUS=$(echo "$RUN_STATUS" | jq -r '.status')
+            CONCLUSION=$(echo "$RUN_STATUS" | jq -r '.conclusion')
+            WORKFLOW_URL=$(echo "$RUN_STATUS" | jq -r '.html_url')
+
+            echo "Workflow status: $STATUS, conclusion: $CONCLUSION"
+
+            if [ "$STATUS" = "completed" ]; then
+              if [ "$CONCLUSION" = "success" ]; then
+                echo "✅ Repository creation workflow completed successfully"
+                echo "Workflow: $WORKFLOW_URL"
+                break
+              else
+                echo "❌ Repository creation workflow failed with conclusion: $CONCLUSION"
+                echo "Workflow: $WORKFLOW_URL"
+                exit 1
+              fi
+            else
+              echo "⏳ Workflow still running... (check $i/60)"
+              sleep 10
+            fi
+
+            if [ $i -eq 60 ]; then
+              echo "❌ Workflow monitoring timed out"
+              echo "Workflow: $WORKFLOW_URL"
+              exit 1
+            fi
+          done
+
+      - name: Verify repository was created
+        id: verify-repo
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          REPO_NAME="${{ steps.generate-name.outputs.repo_name }}"
+
+          if gh repo view ${{ github.repository_owner }}/${REPO_NAME} &>/dev/null; then
+            echo "✅ Repository verified: https://github.com/${{ github.repository_owner }}/${REPO_NAME}"
+            echo "created=true" >> $GITHUB_OUTPUT
+          else
+            echo "❌ Repository not found after workflow completion"
+            echo "created=false" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+      - name: Validate repository structure
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          REPO_NAME="${{ steps.generate-name.outputs.repo_name }}"
+
+          echo "🔍 Validating repository structure..."
+
+          # Check essential files exist
+          REQUIRED_FILES=(
+            ".github/workflows/lint.yml"
+            ".github/CODEOWNERS"
+            ".github/dependabot.yml"
+            ".pre-commit-config.yaml"
+            "environment.yml"
+            ".editorconfig"
+            ".gitignore"
+            ".gitattributes"
+            "README.md"
+            "LICENSE"
+            "Makefile"
+            "AGENT.md"
+            "CLAUDE.md"
+            ".github/copilot-instructions.md"
+            ".github/instructions/project.instructions.md"
+            ".github/instructions/prompt-quality.instructions.md"
+            ".cursor/rules/project.mdc"
+            ".windsurfrules"
+          )
+
+          for file in "${REQUIRED_FILES[@]}"; do
+            if gh api "/repos/${{ github.repository_owner }}/${REPO_NAME}/contents/${file}" >/dev/null 2>&1; then
+              echo "✅ Found: ${file}"
+            else
+              echo "❌ Missing: ${file}"
+              exit 1
+            fi
+          done
+
+          echo "🎉 All required files are present!"
+
+      - name: Validate agent kit structure
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          REPO_NAME="${{ steps.generate-name.outputs.repo_name }}"
+          OWNER="${{ github.repository_owner }}"
+          ERRORS=0
+
+          echo "Validating agent kit structure..."
+
+          # Check .github/agents/ has the expected agent files
+          GH_AGENTS=$(gh api "/repos/${OWNER}/${REPO_NAME}/contents/.github/agents" --jq '.[].name' 2>/dev/null | wc -l)
+          if [ "$GH_AGENTS" -ge 29 ]; then
+            echo "✅ .github/agents/: ${GH_AGENTS} agent files"
+          else
+            echo "❌ .github/agents/: expected >= 29, found ${GH_AGENTS}"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          # Check .claude/agents/ has the expected agent files
+          CLAUDE_AGENTS=$(gh api "/repos/${OWNER}/${REPO_NAME}/contents/.claude/agents" --jq '.[].name' 2>/dev/null | wc -l)
+          if [ "$CLAUDE_AGENTS" -ge 29 ]; then
+            echo "✅ .claude/agents/: ${CLAUDE_AGENTS} agent files"
+          else
+            echo "❌ .claude/agents/: expected >= 29, found ${CLAUDE_AGENTS}"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          # Check .github/skills/ has the expected skill directories
+          GH_SKILLS=$(gh api "/repos/${OWNER}/${REPO_NAME}/contents/.github/skills" --jq '.[].name' 2>/dev/null | wc -l)
+          if [ "$GH_SKILLS" -ge 32 ]; then
+            echo "✅ .github/skills/: ${GH_SKILLS} skill directories"
+          else
+            echo "❌ .github/skills/: expected >= 32, found ${GH_SKILLS}"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          # Check .claude/skills/ has the expected skill directories
+          CLAUDE_SKILLS=$(gh api "/repos/${OWNER}/${REPO_NAME}/contents/.claude/skills" --jq '.[].name' 2>/dev/null | wc -l)
+          if [ "$CLAUDE_SKILLS" -ge 32 ]; then
+            echo "✅ .claude/skills/: ${CLAUDE_SKILLS} skill directories"
+          else
+            echo "❌ .claude/skills/: expected >= 32, found ${CLAUDE_SKILLS}"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          # Spot-check: verify a skill file has real content (not empty symlink artifact)
+          SKILL_CONTENT=$(gh api "/repos/${OWNER}/${REPO_NAME}/contents/.claude/skills/security-review/SKILL.md" --jq '.size' 2>/dev/null)
+          if [ "$SKILL_CONTENT" -gt 100 ] 2>/dev/null; then
+            echo "✅ .claude/skills/security-review/SKILL.md has content (${SKILL_CONTENT} bytes)"
+          else
+            echo "❌ .claude/skills/security-review/SKILL.md is empty or missing (symlink may not have been preserved)"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          # Spot-check: verify an agent file has real content
+          AGENT_CONTENT=$(gh api "/repos/${OWNER}/${REPO_NAME}/contents/.github/agents/security-reviewer.agent.md" --jq '.size' 2>/dev/null)
+          if [ "$AGENT_CONTENT" -gt 100 ] 2>/dev/null; then
+            echo "✅ .github/agents/security-reviewer.agent.md has content (${AGENT_CONTENT} bytes)"
+          else
+            echo "❌ .github/agents/security-reviewer.agent.md is empty or missing"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          if [ "$ERRORS" -gt 0 ]; then
+            echo "❌ Agent kit validation failed with ${ERRORS} error(s)"
+            exit 1
+          fi
+          echo "Agent kit structure verified"
+
+      - name: Verify no stale Super-Linter artifacts
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          REPO_NAME="${{ steps.generate-name.outputs.repo_name }}"
+          OWNER="${{ github.repository_owner }}"
+
+          echo "Checking for stale Super-Linter artifacts..."
+
+          # These files must NOT exist
+          FORBIDDEN_FILES=(
+            ".super-linter.env"
+            ".github/workflows/super-linter.yml"
+          )
+
+          for file in "${FORBIDDEN_FILES[@]}"; do
+            if gh api "/repos/${OWNER}/${REPO_NAME}/contents/${file}" >/dev/null 2>&1; then
+              echo "❌ Stale artifact found: ${file}"
+              exit 1
+            else
+              echo "✅ Absent (correct): ${file}"
+            fi
+          done
+
+          echo "No stale Super-Linter artifacts found"
+
+      - name: Check pre-commit configuration
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          REPO_NAME="${{ steps.generate-name.outputs.repo_name }}"
+
+          echo "🔍 Checking pre-commit configuration for languages: ${{ github.event.inputs.languages }}"
+
+          # Get the .pre-commit-config.yaml content
+          PRECOMMIT_CONFIG=$(gh api "/repos/${{ github.repository_owner }}/${REPO_NAME}/contents/.pre-commit-config.yaml" --jq '.content' | base64 -d)
+
+          echo "Pre-commit configuration:"
+          echo "$PRECOMMIT_CONFIG"
+
+          # Verify essential hooks are present
+          if echo "$PRECOMMIT_CONFIG" | grep -q "trailing-whitespace"; then
+            echo "✅ Core pre-commit hooks configured"
+          else
+            echo "❌ Core pre-commit hooks missing"
+            exit 1
+          fi
+
+          if echo "$PRECOMMIT_CONFIG" | grep -q "conventional-pre-commit"; then
+            echo "✅ Conventional commits hook configured"
+          else
+            echo "❌ Conventional commits hook missing"
+            exit 1
+          fi
+
+      - name: Trigger lint workflow
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          REPO_NAME="${{ steps.generate-name.outputs.repo_name }}"
+          OWNER="${{ github.repository_owner }}"
+
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${OWNER}/${REPO_NAME}/actions/workflows/lint.yml/dispatches" \
+            -f ref="main"
+
+          echo "✅ Lint workflow dispatched"
+          echo "Check result: https://github.com/${OWNER}/${REPO_NAME}/actions"
+
+      - name: Write job summary
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          REPO_NAME="${{ steps.generate-name.outputs.repo_name }}"
+          OWNER="${{ github.repository_owner }}"
+          REPO_URL="https://github.com/${OWNER}/${REPO_NAME}"
+
+          cat >> $GITHUB_STEP_SUMMARY << EOF
+          ## Test Repository Created
+
+          | Item | Status |
+          |------|--------|
+          | Repository | [${OWNER}/${REPO_NAME}](${REPO_URL}) |
+          | Structure validation | ✅ Passed |
+          | Agent kit (agents + skills) | ✅ Passed |
+          | No stale Super-Linter artifacts | ✅ Passed |
+          | Pre-commit config | ✅ Passed |
+          | Lint workflow | Dispatched — [check result](${REPO_URL}/actions) |
+
+          ### Next steps
+
+          1. Verify the lint workflow passes in the test repo
+          2. Open a PR to test the PR-triggered lint path
+          3. Delete when done: \`gh repo delete ${OWNER}/${REPO_NAME} --yes\`
+          EOF
+
+  cleanup-test-repo:
+    name: Cleanup Test Repository
+    needs: create-test-repo
+    runs-on: ubuntu-latest
+    if: >-
+      ${{ always() &&
+      needs.create-test-repo.outputs.repo_created == 'true' &&
+      (github.event.inputs.cleanup_after_test == 'true' ||
+      needs.create-test-repo.result == 'failure') }}
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout bootstrap repository
+        uses: actions/checkout@v6
+
+      - name: Resolve GitHub token
+        id: resolve-token
+        uses: ./.github/actions/resolve-gh-token
+        with:
+          gh_token: ${{ github.event.inputs.gh_token }}
+          gh_pat_secret: ${{ secrets.GH_PAT }}
+
+      - name: Delete test repository
+        env:
+          GH_TOKEN: ${{ steps.resolve-token.outputs.token }}
+        run: |
+          REPO_NAME="${{ needs.create-test-repo.outputs.test_repo_name }}"
+          OWNER="${{ github.repository_owner }}"
+
+          echo "Cleaning up test repository: ${OWNER}/${REPO_NAME}"
+
+          if gh repo view "${OWNER}/${REPO_NAME}" &>/dev/null; then
+            gh api \
+              --method DELETE \
+              -H "Accept: application/vnd.github+json" \
+              /repos/${OWNER}/${REPO_NAME}
+
+            echo "✅ Repository deleted successfully" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "ℹ️ Repository does not exist or was already deleted" >> $GITHUB_STEP_SUMMARY
+          fi
