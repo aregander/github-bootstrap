@@ -118,7 +118,7 @@ jobs:
 
     steps:
       - name: Checkout bootstrap repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
@@ -541,7 +541,7 @@ jobs:
 
     steps:
       - name: Checkout bootstrap repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Resolve GitHub token
         id: resolve-token
